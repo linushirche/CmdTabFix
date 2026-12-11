@@ -8,12 +8,10 @@
     <th>After</th>
   </tr>
   <tr>
-    <td><img src="before.gif" width="400"></td>
-    <td><img src="withFix.gif" width="400"></td>
+    <td><img src="before.gif" width="380"></td>
+    <td><img src="withFix.gif" width="380"></td>
   </tr>
 </table>
-
----
 
 ## The problem
 
