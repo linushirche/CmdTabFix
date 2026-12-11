@@ -2,20 +2,30 @@
 
 <p align="center">Cmd+Tab to an app and its minimized window actually comes back.</p>
 
----
+<table>
+  <tr>
+    <th>Before</th>
+    <th>After</th>
+  </tr>
+  <tr>
+    <td><img src="media/before.gif" width="380"></td>
+    <td><img src="media/withFix.gif" width="380"></td>
+  </tr>
+</table>
 
 ## The problem
 
-On macOS, Cmd+Tab to an app whose windows are all minimized does nothing visible: the app is active, but the window stays in the Dock. You have to reach for the mouse or remember the hidden Option-key trick
-which is an annoying inconvenience.
+On macOS, Cmd+Tab to an app whose windows are all minimized does nothing visible: the app becomes active, but its window stays in the Dock. You have to reach for the mouse or remember the hidden Option-key trick.
 
 ## What CmdTabFix does
 
-CmdTabFix sits quietly in your menu bar. When you switch to an app and **all** of its windows are minimized, it restores the most recent one, so Cmd+Tab works the way you'd expect.
+CmdTabFix sits quietly in your menu bar and makes Cmd+Tab behave the way you'd expect:
 
-- No custom switcher, no new shortcut: the normal Cmd+Tab keeps working as usual
-- Leaves apps alone if they already have a visible window
-- Tiny: one Swift file, no dependencies, near-zero CPU use
+- **Minimized windows come back:** switch to an app with Cmd+Tab and one of its minimized windows is restored.
+- **Apps without windows open one:** if an app is running but has no windows at all, CmdTabFix reopens it like a Dock click would.
+- **Finder shows the desktop:** Cmd+Tab to Finder without any windows hides the other apps so you see your desktop.
+- **Only Cmd+Tab:** clicking the Dock, the desktop or a window works exactly as before.
+- **Tiny:** one Swift file, no dependencies, near-zero CPU use.
 
 ## Installation
 
@@ -26,16 +36,24 @@ CmdTabFix sits quietly in your menu bar. When you switch to an app and **all** o
 
 ## How it works
 
-CmdTabFix listens for app activations (`NSWorkspace.didActivateApplicationNotification`). When one happens, it asks the Accessibility API for that app's standard windows. If every one of them is minimized, it sets `kAXMinimizedAttribute` to `false` on the frontmost one and raises it. No keystrokes are simulated and nothing is recorded.
+- **Switching to another app:** CmdTabFix listens for app activations (`NSWorkspace.didActivateApplicationNotification`) and only reacts to ones caused by Cmd+Tab. It asks the Accessibility API for the app's windows and, if one is minimized, sets `kAXMinimizedAttribute` to `false` and raises it.
+- **Cmd+Tab back to the app that's already in front:** macOS sends no activation event in this case, so CmdTabFix checks on Cmd release whether Tab was pressed. If the app has no visible window, it restores a minimized one the same way.
+- **App running without any windows:** it reopens the app, which opens a new window, just like clicking it in the Dock.
+- **Finder without windows:** instead of opening a new Finder window, it hides all other apps to reveal the desktop.
+
+No keystrokes are simulated.
 
 ## Known limitations
 
 - If an app has a visible window on another Space, macOS doesn't report it, so CmdTabFix may restore a minimized window even though one is open elsewhere.
-- It restores one window, not all of them.
+- It restores one window at a time, not all of them.
 
 ## Privacy
 
-CmdTabFix doesn't collect, store or send any data. The Accessibility permission is only used to read and change the minimized state of windows.
+CmdTabFix doesn't collect, store or send any data.
+
+- **Accessibility** is used to read and change the minimized state of other apps' windows.
+- To tell Cmd+Tab apart from other shortcuts, it watches modifier keys and checks whether Tab is pressed while Cmd is held. Every other key is ignored immediately; nothing is logged or saved.
 
 ## License
 
