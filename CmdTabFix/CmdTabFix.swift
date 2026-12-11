@@ -13,6 +13,8 @@ import ApplicationServices
 
 final class RestoreMinimizedWindow {
     private var cmdWasDown = false
+    private var lastCmdRelease = Date.distantPast
+    private var tabPressed = false
     
     nonisolated private static func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
         var value: CFTypeRef?
@@ -33,19 +35,36 @@ final class RestoreMinimizedWindow {
             if onCmdRelease && hasVisible { return }
             AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
             AXUIElementPerformAction(window, kAXRaiseAction as CFString)
-        } else if !hasVisible, !onCmdRelease, let url = app.bundleURL { // When the app has no open windows but still shows up as running > Acts like clicking it on the dock > opens NEW window
-            NSWorkspace.shared.openApplication(at: url, configuration: .init())
+        } else if !hasVisible {
+            if app.bundleIdentifier == "com.apple.finder" {
+                // Finder with no windows, reveal the desktop by hiding all other apps
+                for other in NSWorkspace.shared.runningApplications
+                where other.activationPolicy == .regular && other != app {
+                    other.hide()
+                }
+            } else if !onCmdRelease, let url = app.bundleURL {
+                // App running without windows, act like a Dock click (opens a new window)
+                NSWorkspace.shared.openApplication(at: url, configuration: .init())
+            }
         }
     }
     
     init() {
-        print("Accessibility trusted:", AXIsProcessTrusted())
         AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
         
         // Unminimize first minimized window
-        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) {
-            note in if let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication {
-                Self.restore(app)
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] note in
+            guard let self,
+                  self.cmdWasDown || Date().timeIntervalSince(self.lastCmdRelease) < 0.5,   // ignore activations not from Cmd+Tab (e.g. clicking the desktop)
+                  let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            else { return }
+            Self.restore(app)
+        }
+        
+        // Remember whether Tab was pressed while Cmd was held
+        NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            if event.keyCode == 48, event.modifierFlags.contains(.command) {   // 48 = Tab
+                self?.tabPressed = true
             }
         }
         
@@ -54,7 +73,13 @@ final class RestoreMinimizedWindow {
             guard let self else { return }
             let cmdDown = event.modifierFlags.contains(.command)
             defer { cmdWasDown = cmdDown }
-            guard cmdWasDown, !cmdDown else { return }
+            if cmdDown, !cmdWasDown {
+                tabPressed = false
+                return
+            }
+            guard cmdWasDown, !cmdDown else { return }   // only continue on Cmd release
+            lastCmdRelease = Date()
+            guard tabPressed else { return }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
                 if let app = NSWorkspace.shared.frontmostApplication {
                     Self.restore(app, onCmdRelease: true)
