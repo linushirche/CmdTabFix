@@ -5,9 +5,7 @@ import ApplicationServices
     @State private var restorer = RestoreMinimizedWindow()
     
     var body: some Scene {
-        MenuBarExtra("CmdTabFix", systemImage: "macwindow") {
-            Button("Quit") { NSApp.terminate(nil)}
-        }
+            Settings { EmptyView() }   // invisible placeholder scene
     }
 }
 
